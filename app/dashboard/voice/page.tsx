@@ -1,6 +1,6 @@
 "use client";
 
-import { MicOff } from "lucide-react";
+import { MicOff, Radio } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { fetchVoiceLanguages, type Language } from "@/lib/api";
@@ -30,6 +30,11 @@ export default function LanguageSelection() {
   };
 
   useEffect(() => { loadLanguages(); }, []);
+
+  const langQuery =
+    inputLang && outputLang
+      ? `inputLang=${inputLang.code}&outputLang=${outputLang.code}&inputName=${encodeURIComponent(inputLang.name)}&outputName=${encodeURIComponent(outputLang.name)}&inputNative=${encodeURIComponent(inputLang.native_name)}&outputNative=${encodeURIComponent(outputLang.native_name)}`
+      : "";
 
   const swapLanguages = () => {
     setInputLang(outputLang);
@@ -103,21 +108,26 @@ export default function LanguageSelection() {
             </button>
             {outputLang && <Badge code={outputLang.code} label={outputLang.name} />}
           </div>
-          <Link
-            href={
-              inputLang && outputLang
-                ? `/dashboard/voice/translate?inputLang=${inputLang.code}&outputLang=${outputLang.code}&inputName=${encodeURIComponent(inputLang.name)}&outputName=${encodeURIComponent(outputLang.name)}&inputNative=${encodeURIComponent(inputLang.native_name)}&outputNative=${encodeURIComponent(outputLang.native_name)}`
-                : "#"
-            }
-          >
-            <button
-              disabled={!inputLang || !outputLang}
-              className="w-full sm:w-auto bg-[#F79009] hover:bg-[#E68200] disabled:bg-gray-300 dark:disabled:bg-gray-700 text-white px-6 sm:px-8 py-3 rounded-full text-sm font-semibold shadow flex items-center justify-center gap-2"
-            >
-              <MicOff className="w-4 h-4" />
-              Start Translating
-            </button>
-          </Link>
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <Link href={langQuery ? `/dashboard/voice/live?${langQuery}` : "#"}>
+              <button
+                disabled={!inputLang || !outputLang}
+                className="w-full sm:w-auto border border-[#F79009] text-[#F79009] hover:bg-orange-50 dark:hover:bg-orange-900/20 disabled:opacity-50 px-6 py-3 rounded-full text-sm font-semibold flex items-center justify-center gap-2"
+              >
+                <Radio className="w-4 h-4" />
+                Live conversation
+              </button>
+            </Link>
+            <Link href={langQuery ? `/dashboard/voice/translate?${langQuery}` : "#"}>
+              <button
+                disabled={!inputLang || !outputLang}
+                className="w-full sm:w-auto bg-[#F79009] hover:bg-[#E68200] disabled:bg-gray-300 dark:disabled:bg-gray-700 text-white px-6 sm:px-8 py-3 rounded-full text-sm font-semibold shadow flex items-center justify-center gap-2"
+              >
+                <MicOff className="w-4 h-4" />
+                Start Translating
+              </button>
+            </Link>
+          </div>
         </div>
       </div>
     </main>
