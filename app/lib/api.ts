@@ -1161,7 +1161,48 @@ export interface ImageTranslationJob {
   translation?: ImageTranslationDetail;
 }
 
+const IMAGE_MAX_SIDE = 2560;        // enough for small print; phone photos are often 4000px+
+const IMAGE_SHRINK_OVER = 1.5 * 1024 * 1024;
+
+/**
+ * Shrink a large photo in the browser before uploading (JPEG, longest side 2560px).
+ * Keeps the original when it is already small, cannot be decoded here (e.g. HEIC outside
+ * Safari), is a GIF, or would not get smaller.
+ */
+export async function shrinkImageForUpload(file: File): Promise<File> {
+  if (file.type === "image/gif" || typeof createImageBitmap !== "function") return file;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    return file;
+  }
+  try {
+    const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size <= IMAGE_SHRINK_OVER) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.fillStyle = "#fff";  // transparent PNG areas become white, not black
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    if (!blob || blob.size >= file.size) return file;
+    const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+    return new File([blob], name, { type: "image/jpeg" });
+  } finally {
+    bitmap.close();
+  }
+}
+
 async function imageError(response: Response, fallback: string) {
+  if (response.status === 413) {
+    const error = new Error("This image is too large for the server to accept. Try a smaller photo or a screenshot.") as Error & { status?: number };
+    error.status = 413;
+    return error;
+  }
   let message = fallback;
   try {
     const body = await response.json();
@@ -1178,7 +1219,7 @@ export async function startImageTranslation(
 ): Promise<ImageTranslationJob> {
   const token = localStorage.getItem("token");
   const form = new FormData();
-  form.append("image", image);
+  form.append("image", await shrinkImageForUpload(image));
   form.append("target_language", targetLanguage);
   form.append("source_language", sourceLanguage);
   form.append("mode", "LARGE");
