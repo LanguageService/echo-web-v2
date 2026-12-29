@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
-  LayoutDashboard, Users, Activity, KeyRound, Webhook, Wallet, ArrowLeftRight, Menu, X, Moon, Sun, ShieldCheck,
+  LayoutDashboard, Users, Activity, KeyRound, Webhook, Wallet, ArrowLeftRight, Menu, X, Moon, Sun, ShieldCheck, Tags, Cpu,
 } from "lucide-react";
 import { fetchUserProfile, type UserProfile } from "@/lib/api";
 import { isPanelUser } from "@/lib/adminApi";
@@ -18,6 +18,8 @@ const NAV = [
   { href: "/admin/api-keys", label: "API Keys", icon: KeyRound },
   { href: "/admin/webhooks", label: "Webhooks", icon: Webhook },
   { href: "/admin/billing", label: "Billing", icon: Wallet },
+  { href: "/admin/pricing", label: "Pricing", icon: Tags },
+  { href: "/admin/usage", label: "Token usage", icon: Cpu },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
