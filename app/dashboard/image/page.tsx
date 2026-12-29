@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ImageIcon, Upload, X, Loader2, Copy, Check, Camera, Clock, ArrowRight, ScanText } from "lucide-react";
+import { ImageIcon, Upload, X, Loader2, Copy, Check, Camera, Clock, ArrowRight, ScanText, Download, Wand2 } from "lucide-react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import NoFundsModal from "@/components/NoFundsModal";
 import {
@@ -17,6 +17,25 @@ const MAX_SIZE_MB = 10;
 const POLL_MS = 2000;
 const GIVE_UP_MS = 5 * 60 * 1000;
 const isRunning = (status: string) => status === "PENDING" || status === "PROCESSING";
+const isDrawing = (status?: string) => status === "pending" || status === "generating";
+const MAKE_IMAGE_KEY = "echo.image.makeTranslatedImage";
+
+/** Save the translated picture; opens it in a tab when the browser blocks the download. */
+async function downloadImage(url: string, name: string) {
+  try {
+    const blob = await (await fetch(url)).blob();
+    const href = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement("a"), {
+      href, download: `${name}.${blob.type.includes("jpeg") ? "jpg" : "png"}`,
+    });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(href);
+  } catch {
+    window.open(url, "_blank", "noopener");
+  }
+}
 
 type Status = "idle" | "processing" | "done" | "error";
 
@@ -40,6 +59,13 @@ export default function ImageTranslationPage() {
   const [copied, setCopied] = useState<"source" | "translation" | null>(null);
   // Background job being waited on (just uploaded, or reopened from history).
   const [jobId, setJobId] = useState<string | null>(null);
+  // Only shown once a file is picked (client side), so reading storage here cannot mismatch the static HTML.
+  const [makeImage, setMakeImage] = useState(
+    () => typeof window === "undefined" || localStorage.getItem(MAKE_IMAGE_KEY) !== "0");
+  const toggleMakeImage = (on: boolean) => {
+    setMakeImage(on);
+    localStorage.setItem(MAKE_IMAGE_KEY, on ? "1" : "0");
+  };
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
 
@@ -66,6 +92,12 @@ export default function ImageTranslationPage() {
           setJobId(null);
           loadHistory();
           return;
+        }
+        if (isRunning(record.status) && record.translated_text) {
+          // Text is ready; the translated picture is still being drawn. Show the text now.
+          setResult(imageRecordToResult(record));
+          setResultImage((img) => img || record.original_image_url || record.original_image || null);
+          setStatus("done");
         }
         if (record.status === "FAILED") {
           setError(record.error_message || "Image translation failed. Please try again.");
@@ -152,7 +184,7 @@ export default function ImageTranslationPage() {
     setError(null);
     try {
       const source = languages.input?.code && languages.input.code !== languages.output.code ? languages.input.code : "auto";
-      const job = await startImageTranslation(file, languages.output.code, source);
+      const job = await startImageTranslation(file, languages.output.code, source, makeImage);
       setResultImage(previewUrl);
       setJobId(job.translation_id);
       loadHistory();
@@ -267,6 +299,19 @@ export default function ImageTranslationPage() {
                 </button>
               </div>
               <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p>
+              <label className="flex items-start gap-3 cursor-pointer select-none">
+                <input type="checkbox" checked={makeImage} disabled={busy}
+                  onChange={(e) => toggleMakeImage(e.target.checked)}
+                  className="mt-1 w-4 h-4 accent-orange-500" />
+                <span className="text-sm">
+                  <span className="font-medium text-gray-800 dark:text-white flex items-center gap-1">
+                    <Wand2 size={14} className="text-orange-500" /> Also create the translated image
+                  </span>
+                  <span className="block text-gray-500 dark:text-gray-400">
+                    Redraws the picture with the translated text, keeping the design. Takes about 15–30 seconds and is billed separately.
+                  </span>
+                </span>
+              </label>
               <button type="button" onClick={handleTranslate} disabled={busy || !languages.output}
                 className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-400 text-white py-3 rounded-full font-semibold transition">
                 {busy ? <><Loader2 className="w-5 h-5 animate-spin" /> Reading and translating... you can leave this page</>
@@ -285,14 +330,60 @@ export default function ImageTranslationPage() {
 
       {result && status === "done" && (
         <div className="bg-white dark:bg-gray-900 border border-[#b9ced5] dark:border-gray-700 rounded-2xl p-4 sm:p-6 space-y-6">
+          {result.translated_image_status && result.translated_image_status !== "none" && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <figure className="space-y-2">
+                  <figcaption className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Original</figcaption>
+                  <div className="rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex justify-center min-h-48">
+                    {resultImage
+                      // eslint-disable-next-line @next/next/no-img-element -- signed S3 URL or local blob
+                      ? <img src={resultImage} alt="Original" className="max-h-[32rem] w-full object-contain" />
+                      : <ImageIcon className="w-10 h-10 m-auto text-gray-400" />}
+                  </div>
+                </figure>
+                <figure className="space-y-2">
+                  <figcaption className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    <span>Translated ({languages.output?.name || result.target_language})</span>
+                    {result.translated_image_url && (
+                      <button type="button" onClick={() => downloadImage(result.translated_image_url!, `${result.title || "echo-image"}-${result.target_language}`)}
+                        className="flex items-center gap-1 normal-case tracking-normal font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400">
+                        <Download size={14} /> Download
+                      </button>
+                    )}
+                  </figcaption>
+                  <div className="rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex justify-center items-center min-h-48">
+                    {result.translated_image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- signed S3 URL
+                      <img src={result.translated_image_url} alt={`Translated into ${result.target_language}`} className="max-h-[32rem] w-full object-contain" />
+                    ) : isDrawing(result.translated_image_status) ? (
+                      <p className="flex flex-col items-center gap-2 p-8 text-sm text-gray-500 dark:text-gray-400 text-center">
+                        <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
+                        Drawing the translated image... the text is ready below.
+                      </p>
+                    ) : (
+                      <p className="p-8 text-sm text-amber-700 dark:text-amber-400 text-center">
+                        {result.translated_image_error || "The translated image is not available."}
+                      </p>
+                    )}
+                  </div>
+                </figure>
+              </div>
+              {result.translated_image_url && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  AI-drawn: check names, numbers and small print before sharing.
+                </p>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {resultImage && (
+            {resultImage && (!result.translated_image_status || result.translated_image_status === "none") && (
               <div className="rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex items-start justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element -- signed S3 URL or local blob */}
                 <img src={resultImage} alt={result.title || "Translated image"} className="max-h-80 w-full object-contain" />
               </div>
             )}
-            <div className={`${resultImage ? "lg:col-span-2" : "lg:col-span-3"} space-y-4`}>
+            <div className={`${resultImage && (!result.translated_image_status || result.translated_image_status === "none") ? "lg:col-span-2" : "lg:col-span-3"} space-y-4`}>
               <TextPanel
                 label={`Text in the image (${result.original_language || "auto"})`}
                 text={result.ocr_text}
@@ -334,9 +425,9 @@ export default function ImageTranslationPage() {
               <button key={item.id} type="button" onClick={() => openFromHistory(item)}
                 className="w-full text-left flex items-center gap-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 hover:border-orange-500 dark:hover:border-orange-500 transition-colors">
                 <div className="w-14 h-14 rounded-lg bg-white dark:bg-gray-700 overflow-hidden shrink-0 flex items-center justify-center">
-                  {item.original_image_url || item.original_image
+                  {item.translated_image_url || item.original_image_url || item.original_image
                     // eslint-disable-next-line @next/next/no-img-element -- signed S3 URL
-                    ? <img src={(item.original_image_url || item.original_image)!} alt="" className="w-full h-full object-cover" />
+                    ? <img src={(item.translated_image_url || item.original_image_url || item.original_image)!} alt="" className="w-full h-full object-cover" />
                     : <ImageIcon className="w-6 h-6 text-orange-500" />}
                 </div>
                 <div className="min-w-0 flex-1">
