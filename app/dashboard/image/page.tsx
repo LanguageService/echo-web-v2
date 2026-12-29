@@ -5,7 +5,7 @@ import { ImageIcon, Upload, X, Loader2, Copy, Check, Camera, Clock, ArrowRight, 
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import NoFundsModal from "@/components/NoFundsModal";
 import {
-  translateImage, fetchImageHistory, hasSufficientBalance,
+  startImageTranslation, fetchImageTranslation, fetchImageHistory, hasSufficientBalance, imageRecordToResult,
   type Language, type ImageTranslationResult, type ImageTranslationRecord,
 } from "@/lib/api";
 import { copyToClipboard } from "@/lib/utils";
@@ -14,6 +14,9 @@ import { useToast } from "@/hooks/useToast";
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/heic", "image/heif"];
 const ACCEPTED_EXT = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif"];
 const MAX_SIZE_MB = 10;
+const POLL_MS = 2000;
+const GIVE_UP_MS = 5 * 60 * 1000;
+const isRunning = (status: string) => status === "PENDING" || status === "PROCESSING";
 
 type Status = "idle" | "processing" | "done" | "error";
 
@@ -35,6 +38,8 @@ export default function ImageTranslationPage() {
   const [history, setHistory] = useState<ImageTranslationRecord[]>([]);
   const [showNoFunds, setShowNoFunds] = useState(false);
   const [copied, setCopied] = useState<"source" | "translation" | null>(null);
+  // Background job being waited on (just uploaded, or reopened from history).
+  const [jobId, setJobId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
 
@@ -43,6 +48,55 @@ export default function ImageTranslationPage() {
   }, []);
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
+
+  // Wait for the background job: check it every few seconds until it finishes.
+  useEffect(() => {
+    if (!jobId) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const startedAt = Date.now();
+    const check = async () => {
+      try {
+        const record = await fetchImageTranslation(jobId);
+        if (stopped) return;
+        if (record.status === "COMPLETED") {
+          setResult(imageRecordToResult(record));
+          setResultImage((img) => img || record.original_image_url || record.original_image || null);
+          setStatus("done");
+          setJobId(null);
+          loadHistory();
+          return;
+        }
+        if (record.status === "FAILED") {
+          setError(record.error_message || "Image translation failed. Please try again.");
+          setStatus("error");
+          setJobId(null);
+          loadHistory();
+          return;
+        }
+      } catch (err) {
+        console.error("Failed to check image translation:", err);  // network blip: keep trying
+      }
+      if (stopped) return;
+      if (Date.now() - startedAt > GIVE_UP_MS) {
+        setError("This is taking longer than usual. It will appear under Recent Images when it is done.");
+        setStatus("error");
+        setJobId(null);
+        return;
+      }
+      timer = setTimeout(check, POLL_MS);
+    };
+    timer = setTimeout(check, POLL_MS);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [jobId, loadHistory]);
+
+  // Keep Recent Images fresh while any of them is still being translated.
+  const historyRunning = history.slice(0, 5).some((item) => isRunning(item.status));
+  useEffect(() => {
+    if (!historyRunning) return;
+    const id = setInterval(() => { if (document.visibilityState === "visible") loadHistory(); }, 5000);
+    return () => clearInterval(id);
+  }, [historyRunning, loadHistory]);
 
   // Free the local preview URL when it changes or the page closes.
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -79,6 +133,7 @@ export default function ImageTranslationPage() {
   }, [chooseFile]);
 
   const reset = () => {
+    setJobId(null);
     setFile(null);
     setPreviewUrl(null);
     setResult(null);
@@ -97,10 +152,9 @@ export default function ImageTranslationPage() {
     setError(null);
     try {
       const source = languages.input?.code && languages.input.code !== languages.output.code ? languages.input.code : "auto";
-      const data = await translateImage(file, languages.output.code, source);
-      setResult(data);
+      const job = await startImageTranslation(file, languages.output.code, source);
       setResultImage(previewUrl);
-      setStatus("done");
+      setJobId(job.translation_id);
       loadHistory();
     } catch (err) {
       const e = err as Error & { status?: number };
@@ -116,20 +170,19 @@ export default function ImageTranslationPage() {
   };
 
   const openFromHistory = (item: ImageTranslationRecord) => {
+    setJobId(null);
     if (item.status === "FAILED") {
       setResult(null);
       setError(`This image could not be translated: ${item.error_message || "unknown error"}`);
       setStatus("error");
+    } else if (isRunning(item.status)) {
+      setResult(null);
+      setResultImage(item.original_image_url || item.original_image || null);
+      setError(null);
+      setStatus("processing");
+      setJobId(item.id);
     } else {
-      setResult({
-        translation_id: item.id,
-        title: item.title,
-        original_language: item.original_language,
-        target_language: item.target_language,
-        ocr_text: item.ocr_text || "",
-        translated_text: item.translated_text || "",
-        image_url: item.original_image_url || item.original_image,
-      });
+      setResult(imageRecordToResult(item));
       setResultImage(item.original_image_url || item.original_image || null);
       setError(null);
       setStatus("done");
@@ -161,7 +214,20 @@ export default function ImageTranslationPage() {
 
       <LanguageSwitcher onLanguageChange={(input, output) => setLanguages({ input, output })} />
 
-      {!result && (
+      {!result && busy && !file && (
+        <div className="bg-white dark:bg-gray-900 border border-[#b9ced5] dark:border-gray-700 rounded-2xl p-6 flex flex-col items-center gap-4 text-center">
+          {resultImage && (
+            // eslint-disable-next-line @next/next/no-img-element -- signed S3 URL
+            <img src={resultImage} alt="Image being translated" className="max-h-64 object-contain rounded-xl" />
+          )}
+          <p className="flex items-center gap-2 text-gray-700 dark:text-gray-200 font-medium">
+            <Loader2 className="w-5 h-5 animate-spin text-orange-500" /> Reading and translating...
+          </p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">You can leave this page. The result will be in Recent Images.</p>
+        </div>
+      )}
+
+      {!result && !(busy && !file) && (
         <div className="bg-white dark:bg-gray-900 border border-[#b9ced5] dark:border-gray-700 rounded-2xl p-4 sm:p-6 space-y-4">
           {!file ? (
             <div
@@ -203,7 +269,7 @@ export default function ImageTranslationPage() {
               <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p>
               <button type="button" onClick={handleTranslate} disabled={busy || !languages.output}
                 className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-400 text-white py-3 rounded-full font-semibold transition">
-                {busy ? <><Loader2 className="w-5 h-5 animate-spin" /> Reading and translating...</>
+                {busy ? <><Loader2 className="w-5 h-5 animate-spin" /> Reading and translating... you can leave this page</>
                       : <><ScanText className="w-5 h-5" /> Translate image{languages.output ? ` to ${languages.output.name}` : ""}</>}
               </button>
             </div>
@@ -285,7 +351,7 @@ export default function ImageTranslationPage() {
                   item.status === "COMPLETED" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400"
                     : item.status === "FAILED" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400"
                     : "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400"}`}>
-                  {item.status}
+                  {isRunning(item.status) ? "TRANSLATING" : item.status}
                 </span>
               </button>
             ))}

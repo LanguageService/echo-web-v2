@@ -1149,31 +1149,72 @@ export interface ImageTranslationRecord {
   date_created: string;
 }
 
-/** Read the text in an image and translate it. Throws with the server's message on failure. */
-export async function translateImage(
+export interface ImageTranslationDetail extends ImageTranslationRecord {
+  billing_cost_deducted?: string | null;
+  billing_currency_used?: string | null;
+  total_processing_time?: number;
+}
+
+export interface ImageTranslationJob {
+  translation_id: string;
+  status: string;
+  translation?: ImageTranslationDetail;
+}
+
+async function imageError(response: Response, fallback: string) {
+  let message = fallback;
+  try {
+    const body = await response.json();
+    message = body.error || body.detail || (Array.isArray(body.image) ? body.image[0] : null) || body.message || message;
+  } catch { /* keep default */ }
+  const error = new Error(message) as Error & { status?: number };
+  error.status = response.status;
+  return error;
+}
+
+/** Upload an image; the server reads and translates it in the background. Poll the returned id. */
+export async function startImageTranslation(
   image: File, targetLanguage: string, sourceLanguage = "auto",
-): Promise<ImageTranslationResult> {
+): Promise<ImageTranslationJob> {
   const token = localStorage.getItem("token");
   const form = new FormData();
   form.append("image", image);
   form.append("target_language", targetLanguage);
   form.append("source_language", sourceLanguage);
+  form.append("mode", "LARGE");
   const response = await fetch(`${API_BASE_URL}/translations/image/`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: form,
   });
-  if (!response.ok) {
-    let message = "Image translation failed. Please try again.";
-    try {
-      const body = await response.json();
-      message = body.error || body.detail || (Array.isArray(body.image) ? body.image[0] : null) || body.message || message;
-    } catch { /* keep default */ }
-    const error = new Error(message) as Error & { status?: number };
-    error.status = response.status;
-    throw error;
-  }
+  if (!response.ok) throw await imageError(response, "Image translation failed. Please try again.");
   return response.json();
+}
+
+/** One image translation, for polling a background job. */
+export async function fetchImageTranslation(id: string): Promise<ImageTranslationDetail> {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`${API_BASE_URL}/translations/image/${id}/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw await imageError(response, "Could not check the image translation.");
+  return response.json();
+}
+
+/** Shape a stored record like a finished translation result. */
+export function imageRecordToResult(item: ImageTranslationDetail): ImageTranslationResult {
+  return {
+    translation_id: item.id,
+    title: item.title,
+    original_language: item.original_language,
+    target_language: item.target_language,
+    ocr_text: item.ocr_text || "",
+    translated_text: item.translated_text || "",
+    image_url: item.original_image_url || item.original_image,
+    cost: item.billing_cost_deducted ?? undefined,
+    currency: item.billing_currency_used ?? null,
+    total_processing_time: item.total_processing_time || undefined,
+  };
 }
 
 export async function fetchImageHistory(): Promise<ImageTranslationRecord[]> {
