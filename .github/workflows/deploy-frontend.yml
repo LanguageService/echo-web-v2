@@ -47,7 +47,14 @@ jobs:
     - name: Deploy to S3
       run: |
         cd out
-        aws s3 sync . s3://${{ env.S3_BUCKET }} --delete
+        # Hashed build assets never change under the same name: cache them for a year.
+        aws s3 sync _next/static s3://${{ env.S3_BUCKET }}/_next/static \
+          --cache-control "public, max-age=31536000, immutable"
+        # Everything else (HTML, RSC payloads, images in public/) must be revalidated on
+        # every visit, or browsers keep running the previous release after a deploy.
+        aws s3 sync . s3://${{ env.S3_BUCKET }} --delete \
+          --exclude "_next/static/*" \
+          --cache-control "no-cache"
 
     - name: Invalidate CloudFront Cache
       run: |
