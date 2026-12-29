@@ -20,6 +20,8 @@ interface DocumentPreviewProps {
   fileType?: string;
   fileName?: string;
   className?: string;
+  /** Small thumbnail: first page / short excerpt only. */
+  compact?: boolean;
 }
 
 export default function DocumentPreview(props: DocumentPreviewProps) {

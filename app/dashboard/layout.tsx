@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import { fetchUserProfile, type UserProfile } from "@/lib/api";
+import { isPanelUser } from "@/lib/adminApi";
 import { useTheme } from "next-themes";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -29,6 +30,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         className={`fixed z-40 inset-y-0 left-0 ${sidebarWidth} bg-white dark:bg-gray-900 border-r border-[#b9ced5] dark:border-gray-700 transform transition-all duration-300 ease-in-out overflow-hidden ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
         <Sidebar
+          isAdmin={isPanelUser(user)}
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed(!collapsed)}
           onItemClick={() => setMobileOpen(false)}

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { changePassword, fetchUserProfile, type UserProfile } from "@/lib/api";
+import { changePassword, fetchUserProfile, initiateSetPassword, setPassword, type UserProfile } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
-import { Eye, EyeOff, Shield, Save, Info } from "lucide-react";
+import { Eye, EyeOff, Shield, Save, Info, Mail } from "lucide-react";
 
 const inputClass = "w-full p-2 sm:p-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-sm sm:text-base pr-10 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500";
 
@@ -20,6 +20,10 @@ export default function SecurityPage() {
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
+  // Set Password (Google-only accounts): a code must be emailed first.
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [sendingCode, setSendingCode] = useState(false);
 
   useEffect(() => {
     fetchUserProfile()
@@ -39,26 +43,52 @@ export default function SecurityPage() {
     setShowPasswords({ ...showPasswords, [field]: !showPasswords[field] });
   };
 
+  const sendCode = async () => {
+    setSendingCode(true);
+    try {
+      await initiateSetPassword();
+      setCodeSentTo(user?.email ?? "your email");
+      setOtpCode("");
+      toast("We sent a 6-digit code to your email");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not send the code");
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.new_password !== formData.confirm_password) {
       toast("New passwords don't match");
       return;
     }
-    if (formData.new_password.length < 6) {
-      toast("New password must be at least 6 characters");
+    if (formData.new_password.length < 8) {
+      toast("New password must be at least 8 characters");
+      return;
+    }
+    if (hasPassword === false && !/^\d{6}$/.test(otpCode)) {
+      toast("Enter the 6-digit code from your email");
       return;
     }
     setLoading(true);
     try {
-      await changePassword({
-        old_password: formData.old_password,
-        new_password: formData.new_password,
-      });
-      toast("Password changed successfully!");
+      if (hasPassword === false) {
+        await setPassword({ otp_code: otpCode, new_password: formData.new_password });
+        toast("Password set! You can now sign in with your email and password, or with Google.");
+        setCodeSentTo(null);
+        setOtpCode("");
+        setUser(await fetchUserProfile());
+      } else {
+        await changePassword({
+          old_password: formData.old_password,
+          new_password: formData.new_password,
+        });
+        toast("Password changed successfully!");
+      }
       setFormData({ old_password: "", new_password: "", confirm_password: "" });
     } catch (error) {
-      toast("Failed to change password. Please check your current password.");
+      toast(error instanceof Error ? error.message : "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -82,12 +112,51 @@ export default function SecurityPage() {
           <div className="flex items-start gap-3 p-3 sm:p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg mb-2">
             <Info className="w-5 h-5 text-blue-500 mt-0.5 shrink-0" />
             <p className="text-sm text-blue-700 dark:text-blue-300">
-              Your account uses Google Sign-In and has no password yet. You can set one below — no current password required.
+              Your account uses Google Sign-In and has no password yet. To add one, we&apos;ll email you a
+              6-digit code to confirm it&apos;s you. You can keep signing in with Google afterwards.
             </p>
           </div>
         )}
 
+        {hasPassword === false && !codeSentTo ? (
+          <button
+            type="button"
+            onClick={sendCode}
+            disabled={sendingCode}
+            className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-400 text-white p-2 sm:p-3 rounded-lg font-medium transition text-sm sm:text-base mt-4"
+          >
+            <Mail className="w-4 h-4" />
+            {sendingCode ? "Sending code..." : "Email me a code"}
+          </button>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+          {hasPassword === false && codeSentTo && (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Code sent to {codeSentTo}
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              required
+              className={`${inputClass} tracking-[0.5em] font-mono`}
+              placeholder="000000"
+            />
+            <button
+              type="button"
+              onClick={sendCode}
+              disabled={sendingCode}
+              className="mt-2 text-sm text-orange-500 hover:text-orange-600 disabled:text-gray-400"
+            >
+              {sendingCode ? "Sending..." : "Didn't get it? Send a new code"}
+            </button>
+          </div>
+          )}
+
           {hasPassword === true && (
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -125,7 +194,7 @@ export default function SecurityPage() {
                 value={formData.new_password}
                 onChange={handleChange}
                 required
-                minLength={6}
+                minLength={8}
                 className={inputClass}
                 placeholder="Enter new password"
               />
@@ -176,6 +245,7 @@ export default function SecurityPage() {
             {loading ? "Saving..." : hasPassword === false ? "Set Password" : "Change Password"}
           </button>
         </form>
+        )}
 
         <div className="mt-6 p-3 sm:p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
           <h3 className="font-medium text-gray-800 dark:text-gray-200 mb-2 text-sm sm:text-base">

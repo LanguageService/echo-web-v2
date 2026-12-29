@@ -59,13 +59,16 @@ export default function DocumentTranslationPage() {
     }
   };
 
+  // Refresh statuses every 5 seconds, but only while a document is still processing
+  // and the tab is visible: the list is otherwise re-downloaded forever for nothing.
+  const hasPending = history.some((h) => h.status && !["COMPLETED", "FAILED"].includes(h.status));
   useEffect(() => {
-    // Poll history every 5 seconds to update statuses
+    if (!hasPending) return;
     const intervalId = setInterval(() => {
-      loadHistory();
+      if (document.visibilityState === "visible") loadHistory();
     }, 5000);
     return () => clearInterval(intervalId);
-  }, []);
+  }, [hasPending]);
 
   const handleFile = (selected: File) => {
     const ext = "." + (selected.name.split(".").pop() || "").toLowerCase();
@@ -412,7 +415,7 @@ export default function DocumentTranslationPage() {
                 </div>
               ) : (
                 <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700/50 rounded-xl p-4 flex flex-col items-center justify-center gap-2">
-                  <DocumentPreview fileUrl={result.original_file_url} fileName="Original Document" className="w-full h-48" />
+                  <DocumentPreview fileUrl={result.original_file_url} fileName="Original Document" className="w-full h-48" compact />
                   {result.original_file_url && (
                     <div className="flex items-center gap-4 mt-2">
                       <button onClick={() => setPreviewData({ isOpen: true, url: result.original_file_url!, name: (result.title || file?.name) ? `original_${result.title || file?.name}` : "Original_Document" })} className="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 text-sm font-medium flex items-center gap-1"><Eye size={14} /> Preview</button>
@@ -430,7 +433,7 @@ export default function DocumentTranslationPage() {
                 </div>
               ) : (
                 <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700/50 rounded-xl p-4 flex flex-col items-center justify-center gap-2">
-                  <DocumentPreview fileUrl={result.translated_file_url} fileName="Translated Document" className="w-full h-48" />
+                  <DocumentPreview fileUrl={result.translated_file_url} fileName="Translated Document" className="w-full h-48" compact />
                   {result.translated_file_url && (
                     <div className="flex items-center gap-4 mt-2">
                       <button onClick={() => setPreviewData({ isOpen: true, url: result.translated_file_url, name: (result.title || file?.name) ? `translated_${result.title || file?.name}` : "Translated_Document" })} className="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 text-sm font-medium flex items-center gap-1"><Eye size={14} /> Preview</button>

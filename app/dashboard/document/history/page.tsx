@@ -145,7 +145,7 @@ export default function DocumentHistoryPage() {
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 text-sm mb-2">Original Document</h4>
                     {item.original_file_url ? (
                       <>
-                        <DocumentPreview fileUrl={item.original_file_url} fileName="Original Document" className="w-full h-40 mb-3" />
+                        <DocumentPreview fileUrl={item.original_file_url} fileName="Original Document" className="w-full h-40 mb-3" compact />
                         <div className="flex flex-col sm:flex-row gap-2 w-full">
                           <button onClick={() => setPreviewData({ isOpen: true, url: item.original_file_url, name: item.title ? `${item.title} (Original)` : "Original Document" })} className={`${btnClass} flex-1 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-200 dark:border-gray-700`}>
                             <Eye size={16} /> Preview
@@ -166,7 +166,7 @@ export default function DocumentHistoryPage() {
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 text-sm mb-2">Translated Document</h4>
                     {item.translated_file_url ? (
                       <>
-                        <DocumentPreview fileUrl={item.translated_file_url} fileName="Translated Document" className="w-full h-40 mb-3" />
+                        <DocumentPreview fileUrl={item.translated_file_url} fileName="Translated Document" className="w-full h-40 mb-3" compact />
                         <div className="flex flex-col sm:flex-row gap-2 w-full">
                           <button onClick={() => setPreviewData({ isOpen: true, url: item.translated_file_url, name: getTranslatedFilename(item.title) })} className={`${btnClass} flex-1 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-200 dark:border-gray-700`}>
                             <Eye size={16} /> Preview

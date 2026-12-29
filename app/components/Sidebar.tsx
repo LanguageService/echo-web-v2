@@ -11,20 +11,24 @@ import {
   Mic,
   Type,
   FileText,
+  Image as ImageIcon,
   Key,
   ChevronLeft,
   ChevronRight,
+  ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 interface SidebarProps {
+  /** Admins, super admins and operators get a link to the admin panel. */
+  isAdmin?: boolean;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   onItemClick?: () => void;
 }
 
-export default function Sidebar({ collapsed = false, onToggleCollapse, onItemClick }: SidebarProps) {
+export default function Sidebar({ isAdmin = false, collapsed = false, onToggleCollapse, onItemClick }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -109,6 +113,14 @@ export default function Sidebar({ collapsed = false, onToggleCollapse, onItemCli
             collapsed={collapsed}
             onClick={onItemClick}
           />
+          <NavItem
+            icon={<ImageIcon size={18} />}
+            label="Image"
+            href="/dashboard/image"
+            active={pathname.startsWith("/dashboard/image")}
+            collapsed={collapsed}
+            onClick={onItemClick}
+          />
 
           <SectionLabel label="Library" collapsed={collapsed} />
 
@@ -174,6 +186,20 @@ export default function Sidebar({ collapsed = false, onToggleCollapse, onItemCli
             collapsed={collapsed}
             onClick={onItemClick}
           />
+
+          {isAdmin && (
+            <>
+              <SectionLabel label="Admin" collapsed={collapsed} />
+              <NavItem
+                icon={<ShieldCheck size={18} />}
+                label="Admin Panel"
+                href="/admin"
+                active={pathname.startsWith("/admin")}
+                collapsed={collapsed}
+                onClick={onItemClick}
+              />
+            </>
+          )}
         </nav>
       </div>
 
