@@ -1130,6 +1130,10 @@ export interface ImageTranslationResult {
   ocr_text: string;
   translated_text: string;
   image_url?: string | null;
+  translated_image_url?: string | null;
+  /** none, pending, generating, done, failed or skipped (not enough balance) */
+  translated_image_status?: string;
+  translated_image_error?: string | null;
   cost?: string;
   currency?: string | null;
   total_processing_time?: number;
@@ -1142,6 +1146,9 @@ export interface ImageTranslationRecord {
   original_image?: string | null;
   ocr_text?: string | null;
   translated_text?: string | null;
+  translated_image_url?: string | null;
+  translated_image_status?: string;
+  translated_image_error?: string | null;
   status: string;
   original_language: string;
   target_language: string;
@@ -1215,7 +1222,7 @@ async function imageError(response: Response, fallback: string) {
 
 /** Upload an image; the server reads and translates it in the background. Poll the returned id. */
 export async function startImageTranslation(
-  image: File, targetLanguage: string, sourceLanguage = "auto",
+  image: File, targetLanguage: string, sourceLanguage = "auto", generateImage = true,
 ): Promise<ImageTranslationJob> {
   const token = localStorage.getItem("token");
   const form = new FormData();
@@ -1223,6 +1230,7 @@ export async function startImageTranslation(
   form.append("target_language", targetLanguage);
   form.append("source_language", sourceLanguage);
   form.append("mode", "LARGE");
+  form.append("generate_image", generateImage ? "true" : "false");
   const response = await fetch(`${API_BASE_URL}/translations/image/`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
@@ -1252,6 +1260,9 @@ export function imageRecordToResult(item: ImageTranslationDetail): ImageTranslat
     ocr_text: item.ocr_text || "",
     translated_text: item.translated_text || "",
     image_url: item.original_image_url || item.original_image,
+    translated_image_url: item.translated_image_url ?? null,
+    translated_image_status: item.translated_image_status,
+    translated_image_error: item.translated_image_error ?? null,
     cost: item.billing_cost_deducted ?? undefined,
     currency: item.billing_currency_used ?? null,
     total_processing_time: item.total_processing_time || undefined,

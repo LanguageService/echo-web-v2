@@ -131,6 +131,7 @@ export type BillingMethod = "UNIT" | "TOKEN";
 export const TRANSLATION_TYPES: { value: string; label: string }[] = [
   { value: "TTT", label: "Text" }, { value: "DOC", label: "Document" }, { value: "STS", label: "Voice (speech to speech)" },
   { value: "STT", label: "Speech to text" }, { value: "TTS", label: "Text to speech" }, { value: "IMG", label: "Image" },
+  { value: "IMGT", label: "Translated image" },
 ];
 export const typeLabel = (t: string) => TRANSLATION_TYPES.find((x) => x.value === t)?.label ?? t;
 
