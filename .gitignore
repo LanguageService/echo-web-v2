@@ -89,4 +89,4 @@ override.tf.json
 terraform.rc
 
 
-.wav
+*.wav
