@@ -61,6 +61,27 @@ export default function DeveloperDocsPage() {
                   </pre>
                 </div>
               </div>
+              <div className="mt-4 bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
+                <pre className="text-xs text-blue-300 font-mono leading-relaxed">
+{`BASE URL   https://backend.letusecho.com
+
+curl -X POST https://backend.letusecho.com/api/v1/translations/text/base/ \\
+  -H "X-Client-Id: $ECHO_CLIENT_ID" \\
+  -H "X-Client-Secret: $ECHO_CLIENT_SECRET" \\
+  -H "Content-Type: application/json" \\
+  -d '{"text": "Hello, how are you?", "source_language": "en", "target_language": "yo"}'`}
+                </pre>
+              </div>
+              <p className="text-sm text-muted-foreground mt-3">
+                Keep the secret on your server; never ship it in a browser or mobile app. A wrong or revoked key returns
+                <code className="bg-muted px-1 rounded">401 {'{"detail": "Invalid Client Credentials"}'}</code>.
+                Supported language codes: <code className="bg-muted px-1 rounded">en</code> <code className="bg-muted px-1 rounded">yo</code> <code className="bg-muted px-1 rounded">ig</code> <code className="bg-muted px-1 rounded">ha</code> <code className="bg-muted px-1 rounded">sw</code> <code className="bg-muted px-1 rounded">rw</code> (live list: <code className="bg-muted px-1 rounded">GET /api/v1/translations/base/languages/</code>).
+                Interactive reference: <a className="text-primary underline" href="https://backend.letusecho.com/api/v1/doc/" target="_blank" rel="noreferrer">Swagger</a> (click Authorize and enter both headers).
+              </p>
+              <div>
+                <div>
+                </div>
+              </div>
               <div className="african-gradient p-4 rounded-lg shadow-md text-white">
                 <p className="text-sm">
                   <strong>Note:</strong> API requests are metered in USD and deduct from your universal wallet balance. Keep your balance topped up to ensure uninterrupted service!
@@ -81,7 +102,7 @@ export default function DeveloperDocsPage() {
                     <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded text-sm font-bold border border-green-500/20">POST</span>
                   </div>
                   <div className="p-6">
-                    <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translation/text/</code>
+                    <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translations/text/base/</code>
                     <p className="text-muted-foreground mb-6">Translates text instantaneously from a source language to a target language.</p>
                     
                     <div className="grid lg:grid-cols-2 gap-6">
@@ -96,7 +117,7 @@ export default function DeveloperDocsPage() {
 {`{
   "text": "Hello, how are you?",
   "source_language": "en",
-  "target_language": "es"
+  "target_language": "yo"
 }`}
                           </pre>
                         </div>
@@ -106,17 +127,16 @@ export default function DeveloperDocsPage() {
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                           <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                          Response (200 OK)
+                          Response (201 Created)
                         </div>
                         <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                           <pre className="text-xs text-green-300 font-mono leading-relaxed">
 {`{
   "success": true,
+  "translation_id": "6c488137-6f6a-4a61-aecf-14bc2663f2ef",
   "original_text": "Hello, how are you?",
-  "translated_text": "Hola, ¿cómo estás?",
-  "source_language": "en",
-  "target_language": "es",
-  "cost_incurred": 0.0015
+  "translated_text": "Bawo ni, ṣe wa dada?",
+  "error": null
 }`}
                           </pre>
                         </div>
@@ -164,8 +184,8 @@ export default function DeveloperDocsPage() {
                     <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded text-sm font-bold border border-green-500/20">POST</span>
                   </div>
                   <div className="p-6">
-                    <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translation/speech/sts/</code>
-                    <p className="text-muted-foreground mb-6">Accepts base64 encoded audio and returns translated synthesized audio using Voice Cloning.</p>
+                    <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translations/speech/base/</code>
+                    <p className="text-muted-foreground mb-6">Upload a short audio clip (WAV, MP3, M4A, OGG or WebM) and get the transcript, its translation, and the translation as speech.</p>
                     
                     <div className="grid lg:grid-cols-2 gap-6">
                       <div className="space-y-2">
@@ -175,11 +195,9 @@ export default function DeveloperDocsPage() {
                         </div>
                         <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                           <pre className="text-xs text-blue-300 font-mono leading-relaxed">
-{`{
-  "audio_base64": "UklGRiQAAABXQVZFZm10IBAAAA...",
-  "source_language": "auto",
-  "target_language": "fr"
-}`}
+{`audio_file: <clip.wav>
+source_language: "en"
+target_language: "sw"`}
                           </pre>
                         </div>
                       </div>
@@ -187,16 +205,17 @@ export default function DeveloperDocsPage() {
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                           <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                          Response (200 OK)
+                          Response (201 Created)
                         </div>
                         <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                           <pre className="text-xs text-green-300 font-mono leading-relaxed">
 {`{
   "success": true,
-  "audio_url": "https://cdn.letecho.com/...",
-  "transcript": "Hello world",
-  "translation": "Bonjour le monde",
-  "cost_incurred": 0.08
+  "translation_id": "9d0b3a0e-1f51-45e2-abb0-e3b2e3ff8125",
+  "original_text": "Good morning. Where is the nearest hospital?",
+  "translated_text": "Habari za asubuhi. Hospitali ya karibu iko wapi?",
+  "original_audio_url": "https://…/input_9d0b3a0e….wav",
+  "translated_audio_url": "https://…/output_9d0b3a0e….wav"
 }`}
                           </pre>
                         </div>
@@ -217,9 +236,9 @@ export default function DeveloperDocsPage() {
                       <div className="px-4 pb-4 pt-2 text-sm text-muted-foreground border-t border-border/50">
                         <ul className="space-y-3 mt-2">
                           <li>
-                            <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">audio_base64</code>
+                            <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">audio_file</code>
                             <span className="text-[10px] uppercase tracking-wider bg-orange-500/10 text-orange-500 font-bold px-1.5 py-0.5 rounded ml-2">Required</span>
-                            <p className="mt-1 ml-1 text-xs">The base64 encoded audio string representing the source audio file.</p>
+                            <p className="mt-1 ml-1 text-xs">The audio file, sent as multipart/form-data. Keep clips short (up to about a minute); for longer recordings use the asynchronous speech document endpoint.</p>
                           </li>
                           <li>
                             <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">source_language</code>
@@ -244,7 +263,7 @@ export default function DeveloperDocsPage() {
                     <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded text-sm font-bold border border-green-500/20">POST</span>
                   </div>
                   <div className="p-6">
-                    <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translation/speech/stt/</code>
+                    <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translations/speech/stt/</code>
                     <p className="text-muted-foreground mb-6">Accepts an audio file and returns the translated text transcription.</p>
                     
                     <div className="grid lg:grid-cols-2 gap-6">
@@ -255,9 +274,9 @@ export default function DeveloperDocsPage() {
                         </div>
                         <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                           <pre className="text-xs text-blue-300 font-mono leading-relaxed">
-{`audio_file: <File.mp3>
-source_language: "es"
-target_language: "en"`}
+{`audio_file: <clip.mp3>
+source_language: "en"
+target_language: "sw"`}
                           </pre>
                         </div>
                       </div>
@@ -265,15 +284,18 @@ target_language: "en"`}
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                           <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                          Response (200 OK)
+                          Response (201 Created)
                         </div>
                         <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                           <pre className="text-xs text-green-300 font-mono leading-relaxed">
 {`{
   "success": true,
-  "original_text": "Buenos días",
-  "translated_text": "Good morning",
-  "cost_incurred": 0.03
+  "translation_id": "108ba77b-4f50-4800-ba01-d74300e195ef",
+  "original_text": "Good morning. Where is the nearest hospital?",
+  "translated_text": "Habari za asubuhi. Hospitali ya karibu iko wapi?",
+  "original_audio_url": "https://…/stt_input_108ba77b….wav",
+  "language": "en",
+  "confidence": 0.95
 }`}
                           </pre>
                         </div>
@@ -321,8 +343,8 @@ target_language: "en"`}
                     <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded text-sm font-bold border border-green-500/20">POST</span>
                   </div>
                   <div className="p-6">
-                    <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translation/speech/tts/</code>
-                    <p className="text-muted-foreground mb-6">Accepts text payload and synthesizes high-quality audio in the target language.</p>
+                    <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translations/speech/tts/</code>
+                    <p className="text-muted-foreground mb-6">Speaks text aloud. If target_language differs from source_language the text is translated first.</p>
                     
                     <div className="grid lg:grid-cols-2 gap-6">
                       <div className="space-y-2">
@@ -334,8 +356,9 @@ target_language: "en"`}
                           <pre className="text-xs text-blue-300 font-mono leading-relaxed">
 {`{
   "text": "The weather is nice today.",
-  "target_language": "de",
-  "voice_id": "echo_neutral_01"
+  "source_language": "en",
+  "target_language": "sw",
+  "voice": "Aria"
 }`}
                           </pre>
                         </div>
@@ -344,15 +367,16 @@ target_language: "en"`}
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                           <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                          Response (200 OK)
+                          Response (201 Created)
                         </div>
                         <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                           <pre className="text-xs text-green-300 font-mono leading-relaxed">
 {`{
   "success": true,
-  "audio_url": "https://cdn.letecho.com/...",
-  "duration_seconds": 3.4,
-  "cost_incurred": 0.005
+  "translation_id": "361f4bf2-f110-4ef3-b192-906a2507f542",
+  "original_text": "The weather is nice today.",
+  "translated_text": "Hali ya hewa ni nzuri leo.",
+  "translated_audio_url": "https://…/tts_output_361f4bf2….wav"
 }`}
                           </pre>
                         </div>
@@ -383,9 +407,9 @@ target_language: "en"`}
                             <p className="mt-1 ml-1 text-xs">ISO code of the language to synthesize.</p>
                           </li>
                           <li>
-                            <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">voice_id</code>
+                            <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">voice</code>
                             <span className="text-[10px] uppercase tracking-wider bg-gray-500/10 text-gray-400 font-bold px-1.5 py-0.5 rounded ml-2">Optional</span>
-                            <p className="mt-1 ml-1 text-xs">Specific voice model identifier (e.g., 'echo_neutral_01').</p>
+                            <p className="mt-1 ml-1 text-xs">One of Zephyr, Nova, Orbit, Echo, Breeze or Aria. Send source_language too when translating.</p>
                           </li>
                         </ul>
                       </div>
@@ -408,8 +432,7 @@ target_language: "en"`}
                         <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                           <pre className="text-xs text-red-300 font-mono leading-relaxed">
 {`{
-  "success": false,
-  "error": "Missing required field: target_language"
+  "text": ["This field is required."]
 }`}
                           </pre>
                         </div>
@@ -418,13 +441,12 @@ target_language: "en"`}
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                           <svg className="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                          Insufficient Balance (402)
+                          Insufficient Balance (403)
                         </div>
                         <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                           <pre className="text-xs text-orange-300 font-mono leading-relaxed">
 {`{
-  "success": false,
-  "error": "Insufficient wallet balance. Please recharge to continue using the API."
+  "detail": "Payment Required. Please top-up your wallet to continue."
 }`}
                           </pre>
                         </div>
@@ -443,8 +465,8 @@ target_language: "en"`}
                 <div>
                   <h3 className="text-lg font-semibold mb-2">Asynchronous Translation</h3>
                   <p className="text-muted-foreground text-sm mb-2">
-                    For large documents (PDF, DOCX, DOC, CSV, XLSX, XLS) or lengthy media files, processing cannot happen instantly. These requests are handled asynchronously.
-                    You submit the document, receive a job ID immediately, and ECHO fires a Webhook to your server when the translation is complete.
+                    For documents and e-books (PDF, DOCX, EPUB, TXT, MD, CSV, XLSX) or long audio, processing cannot happen instantly. These requests are handled asynchronously.
+                    You submit the file and get a translation_id immediately. ECHO then fires a webhook to your server when the job completes or fails, or you can poll <code className="bg-muted px-1 rounded">{'GET /api/v1/translations/text/{translation_id}/'}</code> (speech jobs: <code className="bg-muted px-1 rounded">{'/api/v1/translations/speech/{translation_id}/'}</code>) until <code className="bg-muted px-1 rounded">status</code> is COMPLETED or FAILED.
                   </p>
                 </div>
               </div>
@@ -455,7 +477,7 @@ target_language: "en"`}
                   <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded text-sm font-bold border border-green-500/20">POST</span>
                 </div>
                 <div className="p-6">
-                  <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translation/document/</code>
+                  <code className="inline-block px-3 py-1 rounded bg-muted text-sm text-foreground font-mono mb-6 border border-border">/api/v1/translations/text/document/</code>
                   
                   <div className="grid lg:grid-cols-2 gap-6">
                     {/* Request */}
@@ -467,9 +489,9 @@ target_language: "en"`}
                       
                       <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto mb-4">
                         <pre className="text-xs text-blue-300 font-mono leading-relaxed">
-{`document: <File.pdf>
-source_language: "auto"
-target_language: "fr"
+{`file: <book.epub>
+source_language: "en"
+target_language: "ha"
 webhook_url: "https://your-domain.com/webhook"`}
                         </pre>
                       </div>
@@ -481,15 +503,22 @@ webhook_url: "https://your-domain.com/webhook"`}
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                         <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                        Response (202 Accepted)
+                        Response (200 OK)
                       </div>
                       <div className="bg-gray-950 rounded-lg p-4 border border-gray-800 overflow-x-auto">
                         <pre className="text-xs text-green-300 font-mono leading-relaxed">
 {`{
   "success": true,
-  "job_id": "doc_8f73b2a9c1",
-  "status": "processing",
-  "message": "Document accepted. Webhook will be fired upon completion."
+  "message": "document processing initiated",
+  "translation_id": "4f58b5e0-ab0a-4d90-a3e4-e1bd131459b6",
+  "translation": {
+    "id": "4f58b5e0-ab0a-4d90-a3e4-e1bd131459b6",
+    "title": "book.epub",
+    "status": "PENDING",
+    "original_language": "en",
+    "target_language": "ha",
+    "translated_file_url": null
+  }
 }`}
                         </pre>
                       </div>
@@ -510,9 +539,9 @@ webhook_url: "https://your-domain.com/webhook"`}
                       <div className="px-4 pb-4 pt-2 text-sm text-muted-foreground border-t border-border/50">
                         <ul className="space-y-3 mt-2">
                           <li>
-                            <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">document</code>
+                            <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">file</code>
                             <span className="text-[10px] uppercase tracking-wider bg-orange-500/10 text-orange-500 font-bold px-1.5 py-0.5 rounded ml-2">Required</span>
-                            <p className="mt-1 ml-1 text-xs">The file to be translated. Accepted formats: <code className="bg-muted px-1 rounded">.pdf</code> <code className="bg-muted px-1 rounded">.docx</code> <code className="bg-muted px-1 rounded">.doc</code> <code className="bg-muted px-1 rounded">.csv</code> <code className="bg-muted px-1 rounded">.xlsx</code> <code className="bg-muted px-1 rounded">.xls</code>. Uploaded via <code className="bg-muted px-1 rounded">multipart/form-data</code>.</p>
+                            <p className="mt-1 ml-1 text-xs">The file to be translated. Accepted formats: <code className="bg-muted px-1 rounded">.pdf</code> <code className="bg-muted px-1 rounded">.docx</code> <code className="bg-muted px-1 rounded">.epub</code> <code className="bg-muted px-1 rounded">.csv</code> <code className="bg-muted px-1 rounded">.xlsx</code> <code className="bg-muted px-1 rounded">.txt</code> <code className="bg-muted px-1 rounded">.md</code>. Uploaded via <code className="bg-muted px-1 rounded">multipart/form-data</code>.</p>
                           </li>
                           <li>
                             <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">target_language</code>
@@ -521,8 +550,8 @@ webhook_url: "https://your-domain.com/webhook"`}
                           </li>
                           <li>
                             <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">webhook_url</code>
-                            <span className="text-[10px] uppercase tracking-wider bg-orange-500/10 text-orange-500 font-bold px-1.5 py-0.5 rounded ml-2">Required</span>
-                            <p className="mt-1 ml-1 text-xs">URL to receive the translated payload when processing is completed asynchronously.</p>
+                            <span className="text-[10px] uppercase tracking-wider bg-gray-500/10 text-gray-400 font-bold px-1.5 py-0.5 rounded ml-2">Optional</span>
+                            <p className="mt-1 ml-1 text-xs">Public <code className="bg-muted px-1 rounded">https://</code> URL that receives a signed POST when the job completes or fails. Webhooks registered for your API key in the dashboard are notified too. Internal or private addresses are rejected with <code className="bg-muted px-1 rounded">400 INVALID_WEBHOOK_URL</code>.</p>
                           </li>
                           <li>
                             <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono text-xs">source_language</code>
@@ -551,12 +580,12 @@ webhook_url: "https://your-domain.com/webhook"`}
                   </div>
                   <div className="space-y-3">
                     {[
-                      { ext: '.pdf', label: 'PDF', desc: 'Text-based and scanned PDFs' },
+                      { ext: '.pdf', label: 'PDF', desc: 'Text-based PDFs (scanned, image-only PDFs are not supported yet)' },
                       { ext: '.docx', label: 'Word (DOCX)', desc: 'Microsoft Word 2007+' },
-                      { ext: '.doc', label: 'Word (DOC)', desc: 'Microsoft Word legacy' },
+                      { ext: '.epub', label: 'E-book (EPUB)', desc: 'EPUB 2 and 3 — images, styling and links kept; DRM-protected books are rejected' },
                       { ext: '.csv', label: 'CSV', desc: 'Comma-separated values — text cells only' },
                       { ext: '.xlsx', label: 'Excel (XLSX)', desc: 'Excel 2007+ workbook' },
-                      { ext: '.xls', label: 'Excel (XLS)', desc: 'Excel legacy workbook' },
+                      { ext: '.txt', label: 'Plain text (TXT, MD)', desc: 'Translated line by line' },
                     ].map(({ ext, label, desc }) => (
                       <div key={ext} className="flex items-start gap-3">
                         <span className="shrink-0 inline-block px-2 py-0.5 rounded bg-orange-500/10 text-orange-400 font-mono text-xs border border-orange-500/20 mt-0.5">{ext}</span>
