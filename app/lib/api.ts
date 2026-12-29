@@ -197,6 +197,8 @@ export interface UserProfile {
   email: string;
   gender: string;
   user_type: string;
+  /** Can open the admin panel. */
+  is_admin?: boolean;
   phone: string | null;
   origin_country: string | null;
   resident_country: string | null;
@@ -545,8 +547,45 @@ export async function changePassword(
   });
 
   if (!response.ok) {
-    throw new Error("Failed to change password");
+    throw new Error(await apiErrorMessage(response, "Failed to change password"));
   }
+}
+
+/** Best human-readable message from an error response body. */
+async function apiErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = await response.json();
+    return body.message || body.detail || body.error || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Google-only accounts: email a 6-digit code that confirms adding a password. */
+export async function initiateSetPassword(): Promise<{ message: string }> {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`${API_BASE_URL}/auth/set-password/initiate/`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new Error(await apiErrorMessage(response, "Could not send the code"));
+  }
+  return response.json();
+}
+
+/** Google-only accounts: set the first password with the emailed code. */
+export async function setPassword(data: { otp_code: string; new_password: string }): Promise<{ message: string }> {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`${API_BASE_URL}/auth/set-password/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    throw new Error(await apiErrorMessage(response, "Could not set the password"));
+  }
+  return response.json();
 }
 
 // all history
@@ -1079,4 +1118,70 @@ export async function translateDemoSpeech(
     };
   }
   return { ok: response.ok, status: response.status, data };
+}
+
+// ── Image translation ─────────────────────────────────────────────────────────
+
+export interface ImageTranslationResult {
+  translation_id: string;
+  title?: string;
+  original_language: string;
+  target_language: string;
+  ocr_text: string;
+  translated_text: string;
+  image_url?: string | null;
+  cost?: string;
+  currency?: string | null;
+  total_processing_time?: number;
+}
+
+export interface ImageTranslationRecord {
+  id: string;
+  title?: string;
+  original_image_url?: string | null;
+  original_image?: string | null;
+  ocr_text?: string | null;
+  translated_text?: string | null;
+  status: string;
+  original_language: string;
+  target_language: string;
+  error_message?: string | null;
+  date_created: string;
+}
+
+/** Read the text in an image and translate it. Throws with the server's message on failure. */
+export async function translateImage(
+  image: File, targetLanguage: string, sourceLanguage = "auto",
+): Promise<ImageTranslationResult> {
+  const token = localStorage.getItem("token");
+  const form = new FormData();
+  form.append("image", image);
+  form.append("target_language", targetLanguage);
+  form.append("source_language", sourceLanguage);
+  const response = await fetch(`${API_BASE_URL}/translations/image/`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!response.ok) {
+    let message = "Image translation failed. Please try again.";
+    try {
+      const body = await response.json();
+      message = body.error || body.detail || (Array.isArray(body.image) ? body.image[0] : null) || body.message || message;
+    } catch { /* keep default */ }
+    const error = new Error(message) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}
+
+export async function fetchImageHistory(): Promise<ImageTranslationRecord[]> {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`${API_BASE_URL}/translations/image/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error("Failed to load image history");
+  const data = await response.json();
+  return Array.isArray(data) ? data : (data.results ?? []);
 }

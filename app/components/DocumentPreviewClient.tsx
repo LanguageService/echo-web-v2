@@ -18,13 +18,27 @@ interface DocumentPreviewProps {
   fileType?: string; // e.g., 'pdf', 'docx', 'xlsx', 'txt', 'audio'
   fileName?: string;
   className?: string;
+  /** Small thumbnail card: show only the first page / a short excerpt so it loads fast. */
+  compact?: boolean;
 }
 
-export default function DocumentPreview({ fileUrl, fileType, fileName = "Document", className = "" }: DocumentPreviewProps) {
+// Large books turn into thousands of DOM nodes; thumbnails only need the start.
+const COMPACT_HTML_LIMIT = 15_000;
+// The full viewer renders PDF pages in batches instead of the whole book at once.
+const PDF_PAGE_BATCH = 5;
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const shorten = (html: string, compact: boolean) =>
+  compact && html.length > COMPACT_HTML_LIMIT ? html.slice(0, COMPACT_HTML_LIMIT) : html;
+
+export default function DocumentPreview({ fileUrl, fileType, fileName = "Document", className = "", compact = false }: DocumentPreviewProps) {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
   const [numPages, setNumPages] = useState<number | null>(null);
+  const [pagesShown, setPagesShown] = useState(PDF_PAGE_BATCH);
 
   // Guess the file type from URL if not provided
   let type = fileType?.toLowerCase();
@@ -33,7 +47,7 @@ export default function DocumentPreview({ fileUrl, fileType, fileName = "Documen
     if (ext === 'pdf' || fileUrl.includes('.pdf?')) type = 'pdf';
     else if (['doc', 'docx'].includes(ext) || fileUrl.includes('.docx?')) type = 'docx';
     else if (['xls', 'xlsx', 'csv'].includes(ext) || fileUrl.includes('.xlsx?') || fileUrl.includes('.csv?')) type = 'spreadsheet';
-    else if (['txt'].includes(ext) || fileUrl.includes('.txt?')) type = 'txt';
+    else if (['txt', 'md'].includes(ext) || fileUrl.includes('.txt?') || fileUrl.includes('.md?')) type = 'txt';
     else if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) type = 'audio';
   }
 
@@ -50,8 +64,12 @@ export default function DocumentPreview({ fileUrl, fileType, fileName = "Documen
         if (type === 'docx') {
           const response = await fetch(fileUrl);
           const arrayBuffer = await response.arrayBuffer();
-          const result = await mammoth.convertToHtml({ arrayBuffer });
-          if (isMounted) setHtmlContent(result.value);
+          // Thumbnails skip images: mammoth inlines each one as base64, which is slow for big files.
+          const options = compact
+            ? { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) }
+            : undefined;
+          const result = await mammoth.convertToHtml({ arrayBuffer }, options);
+          if (isMounted) setHtmlContent(shorten(result.value, compact));
         } else if (type === 'spreadsheet' || type === 'csv') {
           const response = await fetch(fileUrl);
           const arrayBuffer = await response.arrayBuffer();
@@ -60,11 +78,12 @@ export default function DocumentPreview({ fileUrl, fileType, fileName = "Documen
           const worksheet = workbook.Sheets[firstSheetName];
           // Use inline styling for tables
           const html = XLSX.utils.sheet_to_html(worksheet, { id: "data-table" });
-          if (isMounted) setHtmlContent(html);
+          if (isMounted) setHtmlContent(shorten(html, compact));
         } else if (type === 'txt') {
           const response = await fetch(fileUrl);
           const text = await response.text();
-          if (isMounted) setHtmlContent(`<pre style="white-space: pre-wrap; font-family: inherit;">${text}</pre>`);
+          const body = escapeHtml(compact ? text.slice(0, COMPACT_HTML_LIMIT) : text);
+          if (isMounted) setHtmlContent(`<pre style="white-space: pre-wrap; font-family: inherit;">${body}</pre>`);
         } else {
           // pdf and audio do not need fetching here
           if (isMounted) setLoading(false);
@@ -84,7 +103,7 @@ export default function DocumentPreview({ fileUrl, fileType, fileName = "Documen
     return () => {
       isMounted = false;
     };
-  }, [fileUrl, type]);
+  }, [fileUrl, type, compact]);
 
   if (!fileUrl) {
     return (
@@ -129,17 +148,26 @@ export default function DocumentPreview({ fileUrl, fileType, fileName = "Documen
             loading={<div className="flex items-center gap-2"><Loader2 className="animate-spin w-5 h-5 text-gray-500" /> Loading PDF...</div>}
             className="flex flex-col gap-4"
           >
-            {Array.from(new Array(numPages || 0), (el, index) => (
-              <Page 
-                key={`page_${index + 1}`} 
-                pageNumber={index + 1} 
-                renderTextLayer={true}
-                renderAnnotationLayer={true}
+            {Array.from(new Array(Math.min(numPages || 0, compact ? 1 : pagesShown)), (el, index) => (
+              <Page
+                key={`page_${index + 1}`}
+                pageNumber={index + 1}
+                renderTextLayer={!compact}
+                renderAnnotationLayer={false}
                 className="shadow-md rounded bg-white"
-                width={800} // or dynamically scale
+                width={compact ? 360 : 800}
               />
             ))}
           </Document>
+          {!compact && numPages !== null && pagesShown < numPages && (
+            <button
+              type="button"
+              onClick={() => setPagesShown((n) => n + PDF_PAGE_BATCH * 2)}
+              className="mt-4 px-4 py-2 rounded-full bg-white dark:bg-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 shadow hover:bg-gray-50"
+            >
+              Show more pages ({pagesShown} of {numPages})
+            </button>
+          )}
         </div>
       );
     }

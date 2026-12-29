@@ -49,7 +49,7 @@ export default function Dashboard() {
         <Card icon={<Mic className="text-[#F79009]" />} title="Voice" desc="Speak naturally. Echo translates instantly." active />
         <Card icon={<MessageSquare className="text-[#F79009]" />} title="Text" desc="Real conversations, translated in real time." active />
         <Card icon={<FileText className="text-[#F79009]" />} title="Document" desc="Upload a document. Echo translates it instantly." active />
-        <Card icon={<Image className="text-[#98A2B3]" />} title="Image" desc="Coming Soon" soon />
+        <Card icon={<Image className="text-[#F79009]" />} title="Image" desc="Snap a sign or menu. Echo reads and translates it." active />
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-[50px]">
