@@ -1040,3 +1040,43 @@ export async function submitContactForm(data: ContactFormRequest): Promise<any> 
   }
   return response.json();
 }
+
+/**
+ * Free demo speech translation for signed-out visitors.
+ *
+ * Calls the backend directly: the site is a static export, so Next.js API routes
+ * (the old /api/demo/translate proxy) do not exist in production. The backend
+ * counts trials by the visitor's IP, which nginx forwards.
+ * Always resolves to { status, data } so the caller can read TRIAL_LIMIT_REACHED;
+ * a non-JSON reply (e.g. an HTML error page) becomes a readable error message.
+ */
+export async function translateDemoSpeech(
+  audio: Blob,
+  filename: string,
+  sourceLanguage: string,
+  targetLanguage: string,
+): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  const formData = new FormData();
+  formData.append("audio_file", audio, filename);
+  formData.append("source_language", sourceLanguage);
+  formData.append("target_language", targetLanguage);
+  formData.append("speech_service", "STS");
+
+  const response = await fetch(`${API_BASE_URL}/translations/speech/demo/`, {
+    method: "POST",
+    body: formData,
+  });
+  const text = await response.text();
+  let data: Record<string, unknown>;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = {
+      error:
+        response.status >= 500
+          ? "The translation service is temporarily unavailable. Please try again in a moment."
+          : `Unexpected response from the server (${response.status}).`,
+    };
+  }
+  return { ok: response.ok, status: response.status, data };
+}

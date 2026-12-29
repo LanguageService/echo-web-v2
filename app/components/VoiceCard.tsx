@@ -177,6 +177,12 @@ export default function VoiceCard({ selectedLanguages }: { selectedLanguages?: S
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          // Not signed in, or the session expired: send the user to sign in again.
+          window.location.href = "/login";
+          setIsLoading(false);
+          return;
+        }
         if (response.status === 403) {
           const errorData = await response.json().catch(() => ({}));
           if (errorData.error === "TRIAL_LIMIT_REACHED") {

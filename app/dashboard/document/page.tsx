@@ -38,17 +38,10 @@ export default function DocumentTranslationPage() {
   const [showFormats, setShowFormats] = useState(false);
   const [translationId, setTranslationId] = useState<string | null>(null);
 
-  const ACCEPTED_TYPES = [
-    "application/pdf", 
-    "application/msword", 
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 
-    "text/plain",
-    "application/vnd.ms-excel",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "text/csv"
-  ];
-  const ACCEPTED_EXTENSIONS = ".pdf, .doc, .docx, .txt, .xls, .xlsx, .csv";
-  const MAX_SIZE_MB = 10;
+  // Formats the backend can translate (it picks the converter from the file extension).
+  const ACCEPTED_EXT_LIST = [".pdf", ".docx", ".epub", ".txt", ".md", ".csv", ".xlsx"];
+  const ACCEPTED_EXTENSIONS = ACCEPTED_EXT_LIST.join(", ");
+  const MAX_SIZE_MB = 50; // matches the server's nginx upload limit
 
   useEffect(() => {
     loadHistory();
@@ -73,8 +66,9 @@ export default function DocumentTranslationPage() {
   }, []);
 
   const handleFile = (selected: File) => {
-    if (!ACCEPTED_TYPES.includes(selected.type) && !selected.name.endsWith('.csv')) {
-      setError("Unsupported file type. Please upload a PDF, DOC, DOCX, TXT, XLS, XLSX, or CSV file.");
+    const ext = "." + (selected.name.split(".").pop() || "").toLowerCase();
+    if (!ACCEPTED_EXT_LIST.includes(ext)) {
+      setError("Unsupported file type. Please upload a PDF, DOCX, EPUB, TXT, MD, CSV or XLSX file.");
       return;
     }
     if (selected.size > MAX_SIZE_MB * 1024 * 1024) {
@@ -282,9 +276,10 @@ export default function DocumentTranslationPage() {
                   <div className="mt-2 p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm text-xs text-gray-600 dark:text-gray-300">
                     <ul className="space-y-2">
                       <li className="flex items-center gap-2"><FileText size={14} className="text-orange-500" /> <strong>PDF Documents</strong> (.pdf)</li>
-                      <li className="flex items-center gap-2"><FileText size={14} className="text-blue-500" /> <strong>Word Documents</strong> (.doc, .docx)</li>
-                      <li className="flex items-center gap-2"><FileSpreadsheet size={14} className="text-green-600" /> <strong>Spreadsheets</strong> (.csv, .xls, .xlsx)</li>
-                      <li className="flex items-center gap-2"><FileText size={14} className="text-gray-500" /> <strong>Plain Text</strong> (.txt)</li>
+                      <li className="flex items-center gap-2"><FileText size={14} className="text-blue-500" /> <strong>Word Documents</strong> (.docx)</li>
+                      <li className="flex items-center gap-2"><FileText size={14} className="text-purple-500" /> <strong>E-books</strong> (.epub)</li>
+                      <li className="flex items-center gap-2"><FileSpreadsheet size={14} className="text-green-600" /> <strong>Spreadsheets</strong> (.csv, .xlsx)</li>
+                      <li className="flex items-center gap-2"><FileText size={14} className="text-gray-500" /> <strong>Plain Text</strong> (.txt, .md)</li>
                       <li className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400">
                         Maximum file size: <strong>{MAX_SIZE_MB}MB</strong>
                       </li>

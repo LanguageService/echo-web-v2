@@ -15,7 +15,7 @@ import {
   Pause,
   Copy,
 } from "lucide-react";
-import { fetchVoiceLanguages, resolveMediaUrl, type Language } from "@/lib/api";
+import { fetchVoiceLanguages, resolveMediaUrl, translateDemoSpeech, type Language } from "@/lib/api";
 import LiveWaveform from "@/components/LiveWaveform";
 import ReactCountryFlag from "react-country-flag";
 
@@ -215,28 +215,24 @@ export default function DemoPage() {
     try {
       const ext = mimeTypeRef.current.includes("ogg") ? "ogg"
                : mimeTypeRef.current.includes("mp4") ? "mp4" : "webm";
-      const formData = new FormData();
-      formData.append("audio_file", blob, `recording.${ext}`);
-      formData.append("source_language", inputLang.code);
-      formData.append("target_language", outputLang.code);
-
-      console.log("[Demo] → POST /api/demo/translate", {
+      console.log("[Demo] → POST translations/speech/demo", {
         source: inputLang.code, target: outputLang.code,
         mimeType: mimeTypeRef.current, size: `${(blob.size / 1024).toFixed(1)} KB`,
       });
 
-      const response = await fetch("/api/demo/translate", { method: "POST", body: formData });
-      const data = await response.json();
-      console.log("[Demo] ← Response", response.status, data);
+      const { ok, status, data } = await translateDemoSpeech(
+        blob, `recording.${ext}`, inputLang.code, outputLang.code,
+      );
+      console.log("[Demo] ← Response", status, data);
 
-      if (!response.ok) {
-        if (response.status === 403 && data.error === "TRIAL_LIMIT_REACHED") {
+      if (!ok) {
+        if (status === 403 && data.error === "TRIAL_LIMIT_REACHED") {
           setLimitReached(true);
           setAttemptsUsed(MAX_ATTEMPTS);
           localStorage.setItem(DEMO_KEY, String(MAX_ATTEMPTS));
           return;
         }
-        throw new Error(data.message || data.error || "Translation failed. Please try again.");
+        throw new Error(String(data.message || data.error || "Translation failed. Please try again."));
       }
 
       if (typeof data.trial_attempts_used === "number") {
@@ -249,9 +245,10 @@ export default function DemoPage() {
         if (newCount >= MAX_ATTEMPTS) setLimitReached(true);
       }
 
-      setResult(data);
-      if (data.translated_audio_url) {
-        new Audio(resolveMediaUrl(data.translated_audio_url)!).play();
+      const translation = data as unknown as DemoTranslationResult;
+      setResult(translation);
+      if (translation.translated_audio_url) {
+        new Audio(resolveMediaUrl(translation.translated_audio_url)!).play();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Translation failed");
