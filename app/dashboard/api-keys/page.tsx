@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Trash2, Plus } from 'lucide-react';
+import { Trash2, Plus, Copy, Check } from 'lucide-react';
+import { copyToClipboard } from '@/lib/utils';
 import {
   fetchApiKeys, createApiKey, revokeApiKey, ApiKey,
   fetchWebhooks, createWebhook, deleteWebhook, Webhook,
@@ -19,6 +20,17 @@ export default function ApiKeysPage() {
   const [newWebhookApp, setNewWebhookApp] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [newSecret, setNewSecret] = useState<string | null>(null);
+  const [newClientId, setNewClientId] = useState<string | null>(null);
+  // Which value was just copied ("id", "secret" or a key's client_id), or a copy failure.
+  const [copied, setCopied] = useState<string | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
+
+  const handleCopy = async (value: string, tag: string) => {
+    const ok = await copyToClipboard(value);
+    setCopyFailed(!ok);
+    setCopied(ok ? tag : null);
+    if (ok) setTimeout(() => setCopied(c => (c === tag ? null : c)), 2000);
+  };
 
   useEffect(() => {
     Promise.all([
@@ -39,6 +51,7 @@ export default function ApiKeysPage() {
       const newKey = await createApiKey({ name: newKeyName });
       setKeys([newKey, ...keys]);
       setNewSecret(newKey.client_secret || null);
+      setNewClientId(newKey.client_id);
       setNewKeyName("");
     } catch {
       alert("Failed to create API key. Please try again.");
@@ -77,6 +90,9 @@ export default function ApiKeysPage() {
 
   const closeSecretModal = () => {
     setNewSecret(null);
+    setNewClientId(null);
+    setCopied(null);
+    setCopyFailed(false);
     setShowKeyModal(false);
   };
 
@@ -130,7 +146,14 @@ export default function ApiKeysPage() {
               ) : keys.length > 0 ? keys.map(key => (
                 <tr key={key.id} className="hover:bg-gray-100 dark:bg-gray-800/50 transition">
                   <td className="px-6 py-4 font-medium text-gray-800 dark:text-gray-200">{key.name}</td>
-                  <td className="px-6 py-4 font-mono text-gray-500 dark:text-gray-400 text-xs">{key.client_id}</td>
+                  <td className="px-6 py-4 font-mono text-gray-500 dark:text-gray-400 text-xs">
+                    <span className="inline-flex items-center gap-2">
+                      {key.client_id}
+                      <button type="button" onClick={() => handleCopy(key.client_id, key.client_id)} className="hover:text-gray-900 dark:hover:text-white" title="Copy Client ID" aria-label="Copy Client ID">
+                        {copied === key.client_id ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
+                      </button>
+                    </span>
+                  </td>
                   <td className="px-6 py-4">{new Date(key.created_at).toLocaleDateString()}</td>
                   <td className="px-6 py-4">{key.last_used ? new Date(key.last_used).toLocaleDateString() : 'Never'}</td>
                   <td className="px-6 py-4 text-right">
@@ -209,7 +232,7 @@ export default function ApiKeysPage() {
         <div className="fixed inset-0 bg-black/50 dark:bg-black/80 flex items-center justify-center z-50 p-4">
           <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-gray-800 rounded-2xl w-full max-w-md shadow-2xl p-6">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Create API Key</h3>
-            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-400 text-sm mb-6">Give your key a descriptive name so you know what it's used for.</p>
+            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-400 text-sm mb-6">Give your key a descriptive name so you know what it&apos;s used for.</p>
             <form onSubmit={handleCreateKey}>
               <div className="mb-6">
                 <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">Key Name</label>
@@ -242,12 +265,27 @@ export default function ApiKeysPage() {
               Please copy this Client Secret and save it somewhere safe.
               <strong className="text-gray-900 dark:text-white block mt-1">You won&apos;t be able to see it again!</strong>
             </p>
-            <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg font-mono text-green-400 break-all border border-gray-200 dark:border-gray-800 mb-6 flex items-center justify-between">
-              <span className="text-sm">{newSecret}</span>
-              <button onClick={() => navigator.clipboard.writeText(newSecret)} className="ml-4 text-gray-500 dark:text-gray-400 dark:text-gray-400 hover:text-gray-900 dark:text-white shrink-0" title="Copy">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            {newClientId && (
+              <>
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Client ID</p>
+                <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg font-mono text-gray-800 dark:text-gray-200 break-all border border-gray-200 dark:border-gray-800 mb-4 flex items-center justify-between">
+                  <span className="text-sm select-all">{newClientId}</span>
+                  <button type="button" onClick={() => handleCopy(newClientId, "id")} className="ml-4 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white shrink-0" title="Copy Client ID" aria-label="Copy Client ID">
+                    {copied === "id" ? <><Check size={16} className="text-green-500" /> Copied</> : <Copy size={16} />}
+                  </button>
+                </div>
+              </>
+            )}
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Client Secret</p>
+            <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg font-mono text-green-400 break-all border border-gray-200 dark:border-gray-800 mb-2 flex items-center justify-between">
+              <span className="text-sm select-all">{newSecret}</span>
+              <button type="button" onClick={() => handleCopy(newSecret, "secret")} className="ml-4 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white shrink-0" title="Copy Client Secret" aria-label="Copy Client Secret">
+                {copied === "secret" ? <><Check size={16} className="text-green-500" /> Copied</> : <Copy size={16} />}
               </button>
             </div>
+            <p className="text-xs text-red-500 mb-4 min-h-4" role="status">
+              {copyFailed ? "Your browser blocked copying. Select the text and press Ctrl/Cmd+C." : ""}
+            </p>
             <button onClick={closeSecretModal} className="w-full py-3 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg text-gray-900 dark:text-white font-medium transition">
               I have saved my secret key
             </button>
@@ -260,7 +298,7 @@ export default function ApiKeysPage() {
         <div className="fixed inset-0 bg-black/50 dark:bg-black/80 flex items-center justify-center z-50 p-4">
           <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-gray-800 rounded-2xl w-full max-w-md shadow-2xl p-6">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Add Webhook Endpoint</h3>
-            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-400 text-sm mb-6">We'll send a signed POST request to this URL when translations complete.</p>
+            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-400 text-sm mb-6">We&apos;ll send a signed POST request to this URL when translations complete.</p>
             <form onSubmit={handleCreateWebhook}>
               <div className="mb-4">
                 <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">Endpoint URL</label>
