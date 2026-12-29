@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { FileText, Upload, X, Download, ArrowRight, CheckCircle, Loader2, ChevronDown, ChevronUp, FileSpreadsheet, Clock, Eye } from "lucide-react";
+import { FileText, Upload, X, Download, ArrowRight, CheckCircle, Loader2, ChevronDown, ChevronUp, ChevronRight, FileSpreadsheet, Clock, Eye } from "lucide-react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { hasSufficientBalance, fetchTextTranslationDetails, fetchDocumentHistory, type Language, type TranslationHistory } from "@/lib/api";
 import NoFundsModal from "@/components/NoFundsModal";
@@ -20,6 +20,7 @@ interface DocumentResult {
   original_language_name: string;
   target_language_name: string;
   total_processing_time: number;
+  title?: string;
 }
 
 export default function DocumentTranslationPage() {
@@ -37,6 +38,7 @@ export default function DocumentTranslationPage() {
   const [selectedLanguages, setSelectedLanguages] = useState<{ input: Language | null; output: Language | null }>({ input: null, output: null });
   const [showFormats, setShowFormats] = useState(false);
   const [translationId, setTranslationId] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
 
   // Formats the backend can translate (it picks the converter from the file extension).
   const ACCEPTED_EXT_LIST = [".pdf", ".docx", ".epub", ".txt", ".md", ".csv", ".xlsx"];
@@ -198,6 +200,46 @@ export default function DocumentTranslationPage() {
     }
   };
 
+  // Open a past document from "Recent Documents" in the results view above.
+  const openDocument = async (item: TranslationHistory) => {
+    if (openingId) return;
+    if (item.status && !["COMPLETED", "FAILED"].includes(item.status)) {
+      toast("This document is still being translated. Check back shortly.");
+      return;
+    }
+    setOpeningId(item.id);
+    try {
+      const data = await fetchTextTranslationDetails(item.id);
+      const title = data.title || item.title || "Document";
+      setFile(null);
+      setFileUrl("");
+      setTranslationId(null);
+      if (data.status === "COMPLETED") {
+        setResult({
+          ...data,
+          title,
+          original_language_name: data.original_language_name || item.original_language_name || item.original_language,
+          target_language_name: data.target_language_name || item.target_language_name || item.target_language,
+        });
+        setError(null);
+        setStatus("done");
+      } else if (data.status === "FAILED") {
+        setResult(null);
+        setError(`"${title}" could not be translated: ${data.error_message || "unknown error"}. Please upload it again.`);
+        setStatus("error");
+      } else {
+        toast("This document is still being translated. Check back shortly.");
+        return;
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      console.error("Failed to open document:", err);
+      toast("Could not open this document. Please try again.");
+    } finally {
+      setOpeningId(null);
+    }
+  };
+
   const resetPage = () => { setFile(null); setFileUrl(""); setResult(null); setStatus("idle"); setError(null); setTranslationId(null); };
 
   const handleDownload = async (url: string, filename: string) => {
@@ -342,7 +384,10 @@ export default function DocumentTranslationPage() {
         <div className="bg-white dark:bg-gray-900 border border-[#b9ced5] dark:border-gray-700 rounded-2xl p-6 space-y-6">
           <div className="flex items-center gap-3">
             <CheckCircle className="w-6 h-6 text-green-500" />
-            <h2 className="text-lg font-semibold text-gray-800 dark:text-white">Translation Complete</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold text-gray-800 dark:text-white">Translation Complete</h2>
+              {result.title && <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{result.title}</p>}
+            </div>
           </div>
 
           <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400">
@@ -370,8 +415,8 @@ export default function DocumentTranslationPage() {
                   <DocumentPreview fileUrl={result.original_file_url} fileName="Original Document" className="w-full h-48" />
                   {result.original_file_url && (
                     <div className="flex items-center gap-4 mt-2">
-                      <button onClick={() => setPreviewData({ isOpen: true, url: result.original_file_url!, name: file?.name ? `original_${file.name}` : "Original_Document" })} className="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 text-sm font-medium flex items-center gap-1"><Eye size={14} /> Preview</button>
-                      <button onClick={() => handleDownload(result.original_file_url!, file?.name ? `original_${file.name}` : "Original_Document")} className="text-blue-600 hover:underline text-sm font-medium flex items-center gap-1"><Download size={14} /> Download</button>
+                      <button onClick={() => setPreviewData({ isOpen: true, url: result.original_file_url!, name: (result.title || file?.name) ? `original_${result.title || file?.name}` : "Original_Document" })} className="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 text-sm font-medium flex items-center gap-1"><Eye size={14} /> Preview</button>
+                      <button onClick={() => handleDownload(result.original_file_url!, (result.title || file?.name) ? `original_${result.title || file?.name}` : "Original_Document")} className="text-blue-600 hover:underline text-sm font-medium flex items-center gap-1"><Download size={14} /> Download</button>
                     </div>
                   )}
                 </div>
@@ -388,8 +433,8 @@ export default function DocumentTranslationPage() {
                   <DocumentPreview fileUrl={result.translated_file_url} fileName="Translated Document" className="w-full h-48" />
                   {result.translated_file_url && (
                     <div className="flex items-center gap-4 mt-2">
-                      <button onClick={() => setPreviewData({ isOpen: true, url: result.translated_file_url, name: file?.name ? `translated_${file.name}` : "Translated_Document" })} className="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 text-sm font-medium flex items-center gap-1"><Eye size={14} /> Preview</button>
-                      <button onClick={() => handleDownload(result.translated_file_url, file?.name ? `translated_${file.name}` : "Translated_Document")} className="text-green-600 hover:underline text-sm font-medium flex items-center gap-1"><Download size={14} /> Download</button>
+                      <button onClick={() => setPreviewData({ isOpen: true, url: result.translated_file_url, name: (result.title || file?.name) ? `translated_${result.title || file?.name}` : "Translated_Document" })} className="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 text-sm font-medium flex items-center gap-1"><Eye size={14} /> Preview</button>
+                      <button onClick={() => handleDownload(result.translated_file_url, (result.title || file?.name) ? `translated_${result.title || file?.name}` : "Translated_Document")} className="text-green-600 hover:underline text-sm font-medium flex items-center gap-1"><Download size={14} /> Download</button>
                     </div>
                   )}
                 </div>
@@ -400,10 +445,10 @@ export default function DocumentTranslationPage() {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             {result.translated_file_url && (
               <>
-                <button onClick={() => setPreviewData({ isOpen: true, url: result.translated_file_url, name: file?.name ? `translated_${file.name}` : "Translated_Document" })} className="flex items-center justify-center gap-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-white px-6 py-3 rounded-full font-semibold transition">
+                <button onClick={() => setPreviewData({ isOpen: true, url: result.translated_file_url, name: (result.title || file?.name) ? `translated_${result.title || file?.name}` : "Translated_Document" })} className="flex items-center justify-center gap-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-white px-6 py-3 rounded-full font-semibold transition">
                   <Eye className="w-4 h-4" /> Preview
                 </button>
-                <button onClick={() => handleDownload(result.translated_file_url, file?.name ? `translated_${file.name}` : "Translated_Document")} className="flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-full font-semibold transition">
+                <button onClick={() => handleDownload(result.translated_file_url, (result.title || file?.name) ? `translated_${result.title || file?.name}` : "Translated_Document")} className="flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-full font-semibold transition">
                   <Download className="w-4 h-4" /> Download
                 </button>
               </>
@@ -436,7 +481,13 @@ export default function DocumentTranslationPage() {
         ) : (
           <div className="space-y-4">
             {history.slice(0, 3).map((item) => (
-              <div key={item.id} className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 hover:border-orange-500 dark:hover:border-orange-500 transition-colors">
+              <button
+                type="button"
+                key={item.id}
+                onClick={() => openDocument(item)}
+                disabled={openingId !== null}
+                title={item.status === "FAILED" ? "See why this failed" : "Review this translation"}
+                className="w-full text-left cursor-pointer flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 hover:border-orange-500 dark:hover:border-orange-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:cursor-wait transition-colors">
                 <div className="flex items-center gap-4 flex-1 min-w-0 pr-4">
                   <div className="p-3 bg-white dark:bg-gray-700 rounded-lg shadow-sm border border-gray-100 dark:border-gray-600 shrink-0">
                     <FileText className="w-6 h-6 text-orange-500" />
@@ -458,8 +509,11 @@ export default function DocumentTranslationPage() {
                   }`}>
                     {item.status}
                   </span>
+                  {openingId === item.id
+                    ? <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
+                    : <ChevronRight className="w-4 h-4 text-gray-400" />}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}
