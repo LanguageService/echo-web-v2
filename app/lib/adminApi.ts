@@ -111,16 +111,71 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let message = `Request failed (${response.status})`;
     try {
       const body = await response.json();
-      message = body.detail || body.message || message;
+      const fieldErrors = Object.entries(body || {})
+        .filter(([, v]) => typeof v === "string" || Array.isArray(v))
+        .map(([k, v]) => `${k.replace(/_/g, " ")}: ${Array.isArray(v) ? v.join(" ") : v}`);
+      message = body.detail || body.message || (fieldErrors.length ? fieldErrors.join(" · ") : message);
     } catch { /* keep default */ }
     const error = new Error(message) as Error & { status?: number };
     error.status = response.status;
     throw error;
   }
+  if (response.status === 204) return null as T;
   return response.json();
 }
 
+// ── Pricing (per mode, fixed or token-based) and token usage ──
+
+export type Channel = "UI" | "API";
+export type BillingMethod = "UNIT" | "TOKEN";
+export const TRANSLATION_TYPES: { value: string; label: string }[] = [
+  { value: "TTT", label: "Text" }, { value: "DOC", label: "Document" }, { value: "STS", label: "Voice (speech to speech)" },
+  { value: "STT", label: "Speech to text" }, { value: "TTS", label: "Text to speech" }, { value: "IMG", label: "Image" },
+];
+export const typeLabel = (t: string) => TRANSLATION_TYPES.find((x) => x.value === t)?.label ?? t;
+
+export interface PriceConfig {
+  id: number; channel: Channel; currency: "USD" | "CREDITS"; billing_method: BillingMethod; unit_name: string;
+  cost_per_unit: string; markup: string; minimum_charge: string; updated_at: string | null;
+}
+export interface ModeUsage {
+  requests: number; charged_requests: number; tokens: number; input_tokens: number; input_audio_tokens: number;
+  output_tokens: number; output_audio_tokens: number; provider_cost_usd: string; charged: string; revenue_usd: string;
+  margin_usd: string; avg_cost_per_request_usd: string; unpriced_requests: number;
+}
+export interface ModelRate {
+  id: number; model_name: string; label: string; is_active: boolean; input_per_million: string;
+  input_audio_per_million: string; output_per_million: string; output_audio_per_million: string; updated_at: string;
+}
+export interface PricingOverview {
+  range: DateRangeInfo; can_edit: boolean; settings: { credits_per_usd: string };
+  modes: { type: string; label: string; channels: Record<Channel, { config: PriceConfig | null; usage: ModeUsage | null }> }[];
+  model_rates: ModelRate[]; unpriced_models: string[];
+}
+export interface UsageRow {
+  id: number; date: string; type: string; channel: Channel; user: { id: number; email: string } | null;
+  reference: string; models: string; billing_method: "" | BillingMethod; input_tokens: number; input_audio_tokens: number;
+  output_tokens: number; output_audio_tokens: number; total_tokens: number; provider_cost_usd: string; priced: boolean;
+  units: string; charged: string; currency: string;
+}
+export type RateFields = Partial<Pick<ModelRate, "label" | "is_active" | "input_per_million" | "input_audio_per_million"
+  | "output_per_million" | "output_audio_per_million">>;
+
 export const adminApi = {
+  pricing: (p: Params) => request<PricingOverview>(`pricing/${query(p)}`),
+  savePrice: (body: { channel: Channel; translation_type: string } & Partial<Pick<PriceConfig,
+    "billing_method" | "unit_name" | "cost_per_unit" | "markup" | "minimum_charge">>) =>
+    request<PriceConfig>("pricing/modes/", { method: "PUT", body: JSON.stringify(body) }),
+  saveBillingSettings: (credits_per_usd: string) =>
+    request<{ credits_per_usd: string }>("pricing/settings/", { method: "PATCH", body: JSON.stringify({ credits_per_usd }) }),
+  addModelRate: (body: { model_name: string } & RateFields) =>
+    request<ModelRate>("pricing/models/", { method: "POST", body: JSON.stringify(body) }),
+  updateModelRate: (id: number, body: RateFields) =>
+    request<ModelRate>(`pricing/models/${id}/`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteModelRate: (id: number) => request<null>(`pricing/models/${id}/`, { method: "DELETE" }),
+  usage: (p: Params) => request<Paged<UsageRow> & { totals: { requests: number; tokens: number; provider_cost_usd: string } }>(
+    `usage/${query(p)}`),
+
   overview: (p: Params) => request<Overview>(`overview/${query(p)}`),
   users: (p: Params) => request<Paged<AdminUser>>(`users/${query(p)}`),
   user: (id: number, p: Params) => request<UserDetail>(`users/${id}/${query(p)}`),
