@@ -3,6 +3,7 @@ import { Moon, Sun, Menu, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
+import ModeSwitch from "@/components/ModeSwitch";
 import { fetchUserProfile, type UserProfile } from "@/lib/api";
 import { isPanelUser } from "@/lib/adminApi";
 import { useTheme } from "next-themes";
@@ -84,6 +85,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             {/* Right: theme toggle + avatar */}
             <div className="flex items-center gap-2 ml-auto lg:ml-4">
+              {isPanelUser(user) && <ModeSwitch mode="user" />}
               <button
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-[#667085] dark:text-gray-400"

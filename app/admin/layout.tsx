@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { fetchUserProfile, type UserProfile } from "@/lib/api";
 import { isPanelUser } from "@/lib/adminApi";
+import ModeSwitch from "@/components/ModeSwitch";
 
 const NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -55,7 +56,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <ShieldCheck className="text-orange-500" size={22} />
           <div>
             <p className="font-bold text-gray-900 dark:text-white leading-tight">Echo Admin</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">{user?.is_admin ? "admin" : (user?.user_type || "").replace("_", " ")}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">{(user?.user_type || "").replace("_", " ")}{user?.is_admin && user?.user_type?.toLowerCase() !== "admin" ? " · admin" : ""}</p>
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
@@ -84,8 +85,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
           <p className="text-sm text-gray-500 dark:text-gray-400 truncate">Signed in as <span className="font-medium text-gray-800 dark:text-gray-200">{user?.email}</span></p>
+          <div className="ml-auto"><ModeSwitch mode="admin" /></div>
           <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Toggle theme"
-            className="ml-auto p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500">
+            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500">
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </button>
         </header>
